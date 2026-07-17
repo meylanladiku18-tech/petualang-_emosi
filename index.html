@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ruang Konseling: Petualang Emosi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+            overflow-x: hidden;
+        }
+        
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+        }
+
+        .btn-hover-bounce {
+            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.2s;
+        }
+        .btn-hover-bounce:hover {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        .btn-hover-bounce:active {
+            transform: translateY(1px) scale(0.98);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        
+        .animate-pop-in {
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .slide-up {
+            animation: slideUp 0.4s ease-out forwards;
+        }
+
+        /* Meter bar transition */
+        #energy-bar-fill {
+            transition: width 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Confetti Canvas */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body class="min-h-screen text-gray-800 flex items-center justify-center p-4">
+
+    <!-- Canvas for celebration particles -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <main id="app-container" class="glass-panel rounded-3xl w-full max-w-4xl relative overflow-hidden min-h-[600px] flex flex-col">
+        
+        <!-- Header / Progress Area (Hidden on start screen) -->
+        <header id="game-header" class="hidden p-6 border-b border-gray-200 bg-white/50 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="text-4xl animate-float">👩‍🏫</div>
+                <div>
+                    <h2 class="text-xl font-bold text-indigo-700">Ibu Guru BK</h2>
+                    <p class="text-sm text-gray-500">Sesi Konseling Emosi</p>
+                </div>
+            </div>
+            
+            <div class="w-full md:w-1/2">
+                <div class="flex justify-between mb-1">
+                    <span class="text-sm font-semibold text-gray-700">Kapasitas Energi Positif</span>
+                    <span id="energy-text" class="text-sm font-bold text-indigo-600">50 / 100</span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-4 overflow-hidden shadow-inner">
+                    <div id="energy-bar-fill" class="bg-gradient-to-r from-green-400 to-green-500 h-4 rounded-full w-[50%]"></div>
+                </div>
+            </div>
+        </header>
+
+        <div id="screen-container" class="flex-grow relative p-6 md:p-10 flex flex-col justify-center items-center">
+            
+            <!-- SCREEN 1: Start Menu -->
+            <div id="start-screen" class="text-center w-full max-w-2xl animate-pop-in">
+                <div class="text-8xl mb-6 animate-float inline-block">🌱</div>
+                <h1 class="text-4xl md:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-purple-600 mb-4">
+                    Master Emosi
+                </h1>
+                <p class="text-lg text-gray-600 mb-8 leading-relaxed">
+                    Setiap hari kita merasakan berbagai emosi. Marah, sedih, kecewa adalah hal yang wajar. 
+                    Namun, <strong>cara kita meresponsnya</strong> adalah yang terpenting! Mari berlatih mengelola emosi bersama Ibu Guru.
+                </p>
+                <button onclick="startGame()" class="btn-hover-bounce bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-bold text-xl py-4 px-10 rounded-full shadow-lg hover:shadow-xl w-full md:w-auto">
+                    ▶ Mulai Petualangan
+                </button>
+            </div>
+
+            <!-- SCREEN 2: Skenario & Emosi -->
+            <div id="scenario-screen" class="hidden w-full max-w-3xl flex-col items-center">
+                <div class="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-indigo-50 w-full mb-8 relative">
+                    <div class="absolute -top-4 -left-4 bg-indigo-600 text-white text-sm font-bold py-1 px-3 rounded-full shadow-md">
+                        Skenario <span id="scenario-number">1</span>
+                    </div>
+                    <p id="scenario-text" class="text-xl md:text-2xl font-semibold text-gray-800 text-center mt-2">
+                        <!-- Text skenario akan masuk kesini -->
+                    </p>
+                </div>
+
+                <!-- Step A: Identify Emotion -->
+                <div id="emotion-selection" class="w-full flex flex-col items-center">
+                    <h3 class="text-lg font-bold text-gray-600 mb-4">Apa yang wajar kamu rasakan saat ini?</h3>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 w-full">
+                        <button onclick="selectEmotion('Marah')" class="btn-hover-bounce flex flex-col items-center justify-center p-4 bg-red-50 hover:bg-red-100 border border-red-200 rounded-2xl text-red-700">
+                            <span class="text-4xl mb-2">😠</span><span class="font-bold">Marah</span>
+                        </button>
+                        <button onclick="selectEmotion('Sedih')" class="btn-hover-bounce flex flex-col items-center justify-center p-4 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-2xl text-blue-700">
+                            <span class="text-4xl mb-2">😢</span><span class="font-bold">Sedih / Kecewa</span>
+                        </button>
+                        <button onclick="selectEmotion('Cemas')" class="btn-hover-bounce flex flex-col items-center justify-center p-4 bg-yellow-50 hover:bg-yellow-100 border border-yellow-200 rounded-2xl text-yellow-700">
+                            <span class="text-4xl mb-2">😨</span><span class="font-bold">Cemas / Takut</span>
+                        </button>
+                        <button onclick="selectEmotion('Biasa Saja')" class="btn-hover-bounce flex flex-col items-center justify-center p-4 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-2xl text-gray-700">
+                            <span class="text-4xl mb-2">😐</span><span class="font-bold">Biasa Saja</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step B: Choose Action (Hidden initially) -->
+                <div id="action-selection" class="hidden w-full flex flex-col items-center slide-up mt-4">
+                    <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-xl mb-6 w-full text-center">
+                        <p id="validation-text" class="text-indigo-800 font-medium"></p>
+                        <h3 class="text-lg font-bold text-indigo-900 mt-2">Sekarang, bagaimana kamu akan merespons situasi ini?</h3>
+                    </div>
+                    <div id="action-buttons-container" class="grid grid-cols-1 md:grid-cols-2 gap-4 w-full">
+                        <!-- Tombol aksi akan digenerate disini -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- SCREEN 3: Feedback Modal/Overlay -->
+            <div id="feedback-overlay" class="hidden absolute inset-0 bg-white/95 z-50 flex items-center justify-center p-6 backdrop-blur-sm">
+                <div class="max-w-2xl w-full bg-white border border-gray-100 rounded-3xl p-8 text-center shadow-2xl">
+                    <div id="feedback-icon" class="text-7xl mb-4 animate-pop-in">🌟</div>
+                    <h2 id="feedback-title" class="text-3xl font-bold mb-2">Bagus Sekali!</h2>
+                    <div id="energy-change-badge" class="inline-block bg-green-100 text-green-800 font-bold px-4 py-1 rounded-full mb-6 text-lg">
+                        +20 Energi Positif
+                    </div>
+                    
+                    <div class="bg-gray-50 rounded-2xl p-6 mb-8 text-left border-l-4 border-indigo-500">
+                        <div class="flex items-start gap-4">
+                            <div class="text-3xl">👩‍🏫</div>
+                            <div>
+                                <h4 class="font-bold text-gray-800 mb-1">Catatan Konselor:</h4>
+                                <p id="feedback-description" class="text-gray-600 leading-relaxed">
+                                    Penjelasan kenapa tindakan ini baik atau buruk.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button onclick="nextScenario()" class="btn-hover-bounce bg-indigo-600 text-white font-bold text-lg py-3 px-10 rounded-full shadow-lg hover:bg-indigo-700">
+                        Lanjut ke Kasus Berikutnya ➔
+                    </button>
+                </div>
+            </div>
+
+            <!-- SCREEN 4: End Game -->
+            <div id="end-screen" class="hidden w-full max-w-2xl text-center animate-pop-in">
+                <div id="end-icon" class="text-8xl mb-6 animate-float inline-block">🏆</div>
+                <h1 class="text-4xl font-extrabold text-gray-800 mb-2">Evaluasi Selesai!</h1>
+                <p class="text-xl text-gray-600 mb-6">Skor Energi Positif Akhirmu:</p>
+                <div class="text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-500 to-purple-600 mb-8" id="final-score">
+                    100 / 100
+                </div>
+                
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 mb-8 text-left">
+                    <h3 class="text-xl font-bold text-gray-800 mb-3 border-b pb-2">Hasil Analisis Guru BK:</h3>
+                    <p id="final-analysis" class="text-gray-700 leading-relaxed font-medium">
+                        Kamu sangat luar biasa dalam mengelola emosi! Teruskan pertahankan sikap tenangmu.
+                    </p>
+                </div>
+
+                <button onclick="initGame()" class="btn-hover-bounce bg-gradient-to-r from-green-400 to-green-600 text-white font-bold text-xl py-4 px-10 rounded-full shadow-lg hover:shadow-xl">
+                    🔄 Main Ulang
+                </button>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        // --- 1. GAME DATA & SCENARIOS ---
+        const scenarios = [
+            {
+                text: "Kamu sudah belajar semalaman untuk ujian Matematika, tetapi saat nilai dibagikan, kamu mendapat nilai di bawah KKM.",
+                validEmotions: ["Sedih", "Kecewa", "Marah"],
+                actions: [
+                    {
+                        text: "Mengevaluasi letak kesalahan pada lembar jawaban dan bertanya pada guru/teman setelah kelas.",
+                        points: 20,
+                        type: "positive",
+                        counsel: "Sangat bijak! Memiliki *Growth Mindset* (Pola Pikir Berkembang) berarti menerima kegagalan sebagai ruang untuk belajar. Kamu merespons emosi sedih dengan aksi produktif."
+                    },
+                    {
+                        text: "Menyobek kertas ulangan, menyalahkan guru yang membuat soal terlalu sulit, dan mogok belajar.",
+                        points: -15,
+                        type: "negative",
+                        counsel: "Tindakan ini adalah pelampiasan sesaat yang merugikan dirimu sendiri. Menyalahkan pihak luar (eksternal) membuat kita kehilangan kendali atas perbaikan diri kita."
+                    }
+                ]
+            },
+            {
+                text: "Teman baikmu tiba-tiba membatalkan janji pergi bersama di akhir pekan karena ia ingin pergi bersama teman-teman yang lain.",
+                validEmotions: ["Sedih", "Kecewa", "Marah"],
+                actions: [
+                    {
+                        text: "Marah-marah di chat, memblokir nomornya, dan menyindirnya di media sosial (Status/Story).",
+                        points: -20,
+                        type: "negative",
+                        counsel: "Ini disebut agresi pasif & aktif. Menyindir di media sosial (cyberbullying/oversharing) tidak menyelesaikan masalah, justru memperbesar konflik dan merusak reputasimu."
+                    },
+                    {
+                        text: "Menyampaikan perasaanmu dengan tenang (I-Statement): 'Aku sedih dan kecewa janjinya batal', lalu mencari kegiatan lain yang menyenangkan di rumah.",
+                        points: 20,
+                        type: "positive",
+                        counsel: "Hebat! Menggunakan 'I-Statement' (Pernyataan-Saya) adalah cara komunikasi asertif yang sehat. Kamu jujur dengan perasaanmu tanpa harus menyerang secara verbal."
+                    }
+                ]
+            },
+            {
+                text: "Besok pagi adalah giliranmu untuk presentasi tugas di depan kelas. Kamu sangat takut melakukan kesalahan atau ditertawakan.",
+                validEmotions: ["Cemas", "Takut"],
+                actions: [
+                    {
+                        text: "Pura-pura sakit perut di pagi hari agar orang tuamu mengizinkanmu tidak masuk sekolah.",
+                        points: -15,
+                        type: "negative",
+                        counsel: "Menghindari masalah (Avoidance) hanya akan membuat kecemasanmu menumpuk di kemudian hari. Presentasi itu tetap harus dilakukan suatu saat nanti, bukan?"
+                    },
+                    {
+                        text: "Menarik napas dalam-dalam (Teknik Relaksasi 4-7-8), berlatih di depan cermin, dan tidur lebih awal.",
+                        points: 20,
+                        type: "positive",
+                        counsel: "Langkah yang sangat tepat. Kecemasan dapat dikurangi dengan persiapan fisik (tidur cukup, napas teratur) dan persiapan mental (berlatih). Kamu mengambil alih kendali tubuhmu!"
+                    }
+                ]
+            },
+            {
+                text: "Seseorang yang tidak kamu kenal dengan baik, memberikan komentar negatif dan mengejek fisikmu (Body Shaming) di kolom komentar fotomu.",
+                validEmotions: ["Marah", "Sedih"],
+                actions: [
+                    {
+                        text: "Membalas komentarnya dengan ejekan fisik yang lebih parah agar dia tahu rasa.",
+                        points: -15,
+                        type: "negative",
+                        counsel: "Merespons api dengan api hanya akan menciptakan kebakaran yang lebih besar. Membalas dendam malah menurunkan standar moralmu setara dengan dirinya."
+                    },
+                    {
+                        text: "Menghapus komentarnya, memblokir akunnya untuk menjaga kesehatan mental, dan fokus pada teman-teman yang suportif.",
+                        points: 25,
+                        type: "positive",
+                        counsel: "Keputusan yang sangat dewasa (Emotional Boundary). Kamu berhak membatasi siapa saja yang boleh masuk ke ruang pribadimu (termasuk ruang digital) untuk menjaga kesehatan mentalmu."
+                    }
+                ]
+            }
+        ];
+
+        // --- 2. GAME STATE ---
+        let currentScenarioIndex = 0;
+        let positiveEnergy = 50; // Starts at 50, max 100, min 0
+        let audioContextStarted = false;
+        
+        // --- 3. AUDIO SYSTEM (Tone.js) ---
+        const synth = new Tone.PolySynth(Tone.Synth).toDestination();
+        synth.volume.value = -10;
+
+        async function initAudio() {
+            if (!audioContextStarted) {
+                await Tone.start();
+                audioContextStarted = true;
+            }
+        }
+
+        function playSound(type) {
+            if (!audioContextStarted) return;
+            const now = Tone.now();
+            
+            if (type === 'click') {
+                synth.triggerAttackRelease("C5", "16n", now);
+            } else if (type === 'success') {
+                synth.triggerAttackRelease(["C4", "E4", "G4", "C5"], "4n", now);
+            } else if (type === 'error') {
+                synth.triggerAttackRelease(["C3", "Eb3"], "4n", now);
+            } else if (type === 'start') {
+                synth.triggerAttackRelease(["G4", "C5", "E5"], "2n", now);
+            } else if (type === 'win') {
+                synth.triggerAttackRelease(["C4", "E4", "G4", "C5", "E5", "G5"], "1m", now);
+            }
+        }
+
+        // --- 4. DOM ELEMENTS ---
+        const screens = {
+            start: document.getElementById('start-screen'),
+            scenario: document.getElementById('scenario-screen'),
+            feedback: document.getElementById('feedback-overlay'),
+            end: document.getElementById('end-screen')
+        };
+        const gameHeader = document.getElementById('game-header');
+        const energyBar = document.getElementById('energy-bar-fill');
+        const energyText = document.getElementById('energy-text');
+
+        // --- 5. CORE GAME FUNCTIONS ---
+        function hideAllScreens() {
+            Object.values(screens).forEach(screen => {
+                screen.classList.add('hidden');
+                screen.classList.remove('flex'); // Prevent flex layout issues
+            });
+        }
+
+        function showScreen(screenEl, displayClass = 'flex') {
+            hideAllScreens();
+            screenEl.classList.remove('hidden');
+            if(displayClass === 'flex') screenEl.classList.add('flex');
+        }
+
+        async function startGame() {
+            await initAudio();
+            playSound('start');
+            initGame();
+        }
+
+        function initGame() {
+            currentScenarioIndex = 0;
+            positiveEnergy = 50;
+            updateEnergyUI();
+            
+            gameHeader.classList.remove('hidden');
+            gameHeader.classList.add('flex');
+            
+            loadScenario();
+        }
+
+        function updateEnergyUI() {
+            // Clamp value
+            if (positiveEnergy > 100) positiveEnergy = 100;
+            if (positiveEnergy < 0) positiveEnergy = 0;
+
+            energyText.innerText = `${positiveEnergy} / 100`;
+            energyBar.style.width = `${positiveEnergy}%`;
+
+            // Change color based on health
+            energyBar.className = 'h-4 rounded-full transition-all duration-500 ';
+            if (positiveEnergy >= 70) {
+                energyBar.classList.add('bg-gradient-to-r', 'from-green-400', 'to-green-500');
+            } else if (positiveEnergy >= 40) {
+                energyBar.classList.add('bg-gradient-to-r', 'from-yellow-400', 'to-yellow-500');
+            } else {
+                energyBar.classList.add('bg-gradient-to-r', 'from-red-400', 'to-red-500');
+            }
+        }
+
+        function loadScenario() {
+            const scenario = scenarios[currentScenarioIndex];
+            
+            // Reset UI for new scenario
+            document.getElementById('scenario-number').innerText = currentScenarioIndex + 1;
+            document.getElementById('scenario-text').innerText = scenario.text;
+            
+            document.getElementById('emotion-selection').classList.remove('hidden');
+            document.getElementById('emotion-selection').classList.add('flex');
+            
+            document.getElementById('action-selection').classList.add('hidden');
+            document.getElementById('action-selection').classList.remove('flex');
+
+            showScreen(screens.scenario, 'flex');
+        }
+
+        function selectEmotion(emotion) {
+            playSound('click');
+            
+            // Counsel validate feeling (Validation is important in counseling)
+            const validationText = document.getElementById('validation-text');
+            validationText.innerText = `Sangat wajar jika kamu merasa ${emotion} dalam situasi ini. Memvalidasi perasaanmu adalah langkah pertama.`;
+            
+            // Hide emotion selection, show actions
+            document.getElementById('emotion-selection').classList.add('hidden');
+            document.getElementById('emotion-selection').classList.remove('flex');
+            
+            const actionContainer = document.getElementById('action-buttons-container');
+            actionContainer.innerHTML = ''; // Clear old buttons
+            
+            // Randomize action order so correct answer isn't always at same position
+            const currentActions = [...scenarios[currentScenarioIndex].actions];
+            currentActions.sort(() => Math.random() - 0.5);
+
+            currentActions.forEach((action) => {
+                const btn = document.createElement('button');
+                btn.className = "btn-hover-bounce bg-white border-2 border-indigo-100 hover:border-indigo-400 hover:bg-indigo-50 text-gray-700 text-left p-4 rounded-2xl shadow-sm transition-all";
+                btn.innerHTML = `<span class="block font-medium">${action.text}</span>`;
+                btn.onclick = () => selectAction(action);
+                actionContainer.appendChild(btn);
+            });
+
+            const actionSec = document.getElementById('action-selection');
+            actionSec.classList.remove('hidden');
+            actionSec.classList.add('flex');
+        }
+
+        function selectAction(action) {
+            // Apply points
+            positiveEnergy += action.points;
+            updateEnergyUI();
+
+            // Populate Feedback modal
+            const isPositive = action.type === 'positive';
+            
+            if (isPositive) {
+                playSound('success');
+                document.getElementById('feedback-icon').innerText = '🎉';
+                document.getElementById('feedback-title').innerText = 'Pilihan yang Sangat Baik!';
+                document.getElementById('feedback-title').className = 'text-3xl font-bold mb-2 text-green-600';
+                
+                const badge = document.getElementById('energy-change-badge');
+                badge.innerText = `+${action.points} Energi Positif`;
+                badge.className = 'inline-block bg-green-100 text-green-800 font-bold px-4 py-2 rounded-full mb-6 text-lg border border-green-200';
+            } else {
+                playSound('error');
+                document.getElementById('feedback-icon').innerText = '⚠️';
+                document.getElementById('feedback-title').innerText = 'Kurang Tepat';
+                document.getElementById('feedback-title').className = 'text-3xl font-bold mb-2 text-orange-600';
+                
+                const badge = document.getElementById('energy-change-badge');
+                badge.innerText = `${action.points} Energi Positif`;
+                badge.className = 'inline-block bg-orange-100 text-orange-800 font-bold px-4 py-2 rounded-full mb-6 text-lg border border-orange-200';
+            }
+
+            document.getElementById('feedback-description').innerHTML = action.counsel;
+
+            // Show feedback overlay
+            screens.feedback.classList.remove('hidden');
+        }
+
+        function nextScenario() {
+            playSound('click');
+            screens.feedback.classList.add('hidden');
+            
+            currentScenarioIndex++;
+            if (currentScenarioIndex < scenarios.length) {
+                loadScenario();
+            } else {
+                endGame();
+            }
+        }
+
+        function endGame() {
+            gameHeader.classList.add('hidden');
+            
+            document.getElementById('final-score').innerText = `${positiveEnergy}`;
+            
+            let analysisText = "";
+            let icon = "🏆";
+            
+            if (positiveEnergy >= 80) {
+                playSound('win');
+                icon = "🌟";
+                analysisText = "Kamu memiliki <strong>Kecerdasan Emosional (EQ) yang sangat tinggi!</strong> Kamu mampu mengenali perasaanmu dan merespons situasi negatif dengan cara yang sehat dan produktif. Pertahankan kemampuan ini, kamu siap menghadapi tantangan apa pun!";
+                fireConfetti();
+            } else if (positiveEnergy >= 50) {
+                playSound('success');
+                icon = "👍";
+                analysisText = "Kamu sudah cukup baik dalam mengelola emosi, namun masih ada ruang untuk berkembang. Ingat, saat emosi memuncak, ambil waktu sejenak (jeda) sebelum bertindak atau merespons.";
+            } else {
+                playSound('error');
+                icon = "🌱";
+                analysisText = "Sepertinya kamu sedang melalui banyak hal dan sering bereaksi secara impulsif. Tidak apa-apa, ini adalah proses belajar! Cobalah berlatih teknik pernapasan dan jangan ragu berdiskusi dengan Guru BK atau orang tuamu untuk mengurai stres.";
+            }
+
+            document.getElementById('end-icon').innerText = icon;
+            document.getElementById('final-analysis').innerHTML = analysisText;
+
+            showScreen(screens.end);
+        }
+
+        // --- 6. SIMPLE CONFETTI SYSTEM ---
+        const canvas = document.getElementById('confetti-canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        let particles = [];
+        
+        function fireConfetti() {
+            particles = [];
+            const colors = ['#4ade80', '#60a5fa', '#f472b6', '#fbbf24', '#a78bfa'];
+            for (let i = 0; i < 150; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height - canvas.height,
+                    size: Math.random() * 10 + 5,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    speedY: Math.random() * 3 + 2,
+                    speedX: (Math.random() - 0.5) * 2,
+                    rotation: Math.random() * 360,
+                    rotationSpeed: (Math.random() - 0.5) * 5
+                });
+            }
+            animateConfetti();
+        }
+
+        function animateConfetti() {
+            if (particles.length === 0) return;
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            let activeParticles = false;
+            
+            for (let i = 0; i < particles.length; i++) {
+                let p = particles[i];
+                if (p.y < canvas.height) {
+                    activeParticles = true;
+                    p.y += p.speedY;
+                    p.x += p.speedX;
+                    p.rotation += p.rotationSpeed;
+                    
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(p.rotation * Math.PI / 180);
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.size/2, -p.size/2, p.size, p.size);
+                    ctx.restore();
+                }
+            }
+            
+            if (activeParticles) {
+                requestAnimationFrame(animateConfetti);
+            } else {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+    </script>
+</body>
+</html>
